@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from routers import services
+from routers import services, caregivers
 
 app = FastAPI(title="FamCare Booking API")
 
@@ -14,6 +14,7 @@ app.add_middleware(
 )
 
 app.include_router(services.router)
+app.include_router(caregivers.router)
 
 
 @app.get("/health")
