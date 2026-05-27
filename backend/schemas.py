@@ -1,26 +1,28 @@
-from datetime import date, time
+from datetime import date, time, datetime
 from decimal import Decimal
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+from typing import Literal
 
 
 # Service schemas
 class ServiceResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     name: str
     duration_minutes: int
     price: Decimal
 
-    class Config:
-        from_attributes = True
-
 
 # Caregiver schemas
 class CaregiverResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     name: str
-
-    class Config:
-        from_attributes = True
+    rating: Decimal | None = None
+    available_from: time | None = None
+    available_until: time | None = None
 
 
 # Slot schemas
@@ -45,8 +47,12 @@ class CartItem(BaseModel):
 
 
 class CheckoutRequest(BaseModel):
-    patient_id: int
+    patient_id: int  # Used when not authenticated (backwards compatible)
     items: list[CartItem]
+
+
+class AuthenticatedCheckoutRequest(BaseModel):
+    items: list[CartItem]  # patient_id comes from JWT token
 
 
 class FailedItem(BaseModel):
@@ -59,9 +65,54 @@ class FailedItem(BaseModel):
 class CheckoutSuccessResponse(BaseModel):
     status: str = "confirmed"
     booking_ids: list[int]
+    idempotency_key: str | None = None
 
 
 class CheckoutFailureResponse(BaseModel):
     status: str = "failed"
     failed_item: FailedItem
     reason: str
+
+
+# Booking History schemas
+class BookingResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    service_id: int
+    service_name: str
+    caregiver_id: int
+    caregiver_name: str
+    date: date
+    start_time: time
+    end_time: time
+    status: str
+    price: Decimal
+    created_at: datetime
+    cancelled_at: datetime | None = None
+    cancellation_reason: str | None = None
+
+
+class BookingHistoryResponse(BaseModel):
+    patient_id: int
+    total_count: int
+    bookings: list[BookingResponse]
+
+
+# Cancellation schemas
+class CancelBookingRequest(BaseModel):
+    reason: str | None = None
+
+
+class CancelBookingResponse(BaseModel):
+    status: str = "cancelled"
+    booking_id: int
+    refund_amount: Decimal | None = None
+    message: str
+
+
+# Rate limit error
+class RateLimitResponse(BaseModel):
+    error: str = "rate_limit_exceeded"
+    retry_after_seconds: int
+    message: str

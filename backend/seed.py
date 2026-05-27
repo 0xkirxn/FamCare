@@ -1,4 +1,5 @@
 import asyncio
+from datetime import time
 from decimal import Decimal
 from sqlalchemy import text
 from database import engine, async_session, Base
@@ -10,8 +11,11 @@ async def seed():
         await conn.run_sync(Base.metadata.create_all)
 
     async with async_session() as session:
-        # Clear existing data
-        await session.execute(text("TRUNCATE services, caregivers, patients, caregiver_services, bookings RESTART IDENTITY CASCADE"))
+        # Clear existing data (include new tables)
+        await session.execute(text("""
+            TRUNCATE services, caregivers, patients, caregiver_services, bookings,
+            idempotency_keys, audit_logs RESTART IDENTITY CASCADE
+        """))
 
         # Services
         services = [
@@ -23,21 +27,48 @@ async def seed():
         session.add_all(services)
         await session.flush()
 
-        # Caregivers
+        # Caregivers with ratings and availability windows
         caregivers = [
-            Caregiver(name="Dr. Priya Sharma"),
-            Caregiver(name="Nurse Amit Kumar"),
-            Caregiver(name="Dr. Sneha Patel"),
-            Caregiver(name="Nurse Rahul Singh"),
+            Caregiver(
+                name="Dr. Priya Sharma",
+                phone="9876543001",
+                rating=Decimal("4.9"),
+                available_from=time(9, 0),  # 9 AM
+                available_until=time(18, 0),  # 6 PM
+            ),
+            Caregiver(
+                name="Nurse Amit Kumar",
+                phone="9876543002",
+                rating=Decimal("4.7"),
+                available_from=time(8, 0),  # 8 AM
+                available_until=time(20, 0),  # 8 PM
+            ),
+            Caregiver(
+                name="Dr. Sneha Patel",
+                phone="9876543003",
+                rating=Decimal("4.8"),
+                available_from=time(10, 0),  # 10 AM
+                available_until=time(19, 0),  # 7 PM
+            ),
+            Caregiver(
+                name="Nurse Rahul Singh",
+                phone="9876543004",
+                rating=Decimal("4.6"),
+                available_from=time(7, 0),  # 7 AM - early bird
+                available_until=time(15, 0),  # 3 PM
+            ),
         ]
         session.add_all(caregivers)
         await session.flush()
 
-        # Patients
+        # Patients with email and password (password: "password123" for all)
+        from auth import get_password_hash
+        password_hash = get_password_hash("password123")
+
         patients = [
-            Patient(name="Raj Malhotra", phone="9876543210"),
-            Patient(name="Anita Desai", phone="9876543211"),
-            Patient(name="Vikram Mehta", phone="9876543212"),
+            Patient(name="Raj Malhotra", phone="9876543210", email="raj@example.com", password_hash=password_hash),
+            Patient(name="Anita Desai", phone="9876543211", email="anita@example.com", password_hash=password_hash),
+            Patient(name="Vikram Mehta", phone="9876543212", email="vikram@example.com", password_hash=password_hash),
         ]
         session.add_all(patients)
         await session.flush()
@@ -61,6 +92,9 @@ async def seed():
 
         await session.commit()
         print("Seed data inserted successfully!")
+        print("\nCaregivers availability:")
+        for c in caregivers:
+            print(f"  - {c.name}: {c.available_from.strftime('%H:%M')}-{c.available_until.strftime('%H:%M')} (Rating: {c.rating})")
 
 
 if __name__ == "__main__":

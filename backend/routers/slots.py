@@ -4,21 +4,23 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from models import Service, Booking
+from models import Service, Booking, BookingStatus, Caregiver
 from schemas import AvailableSlotsResponse, SlotResponse
 
 router = APIRouter(prefix="/slots", tags=["slots"])
 
-OPERATING_START = time(8, 0)
-OPERATING_END = time(20, 0)
 SLOT_INCREMENT_MINUTES = 15
 
 
-def generate_all_slots(service_duration: int) -> list[tuple[time, time]]:
-    """Generate all possible slots for a service duration."""
+def generate_all_slots(
+    service_duration: int,
+    operating_start: time,
+    operating_end: time,
+) -> list[tuple[time, time]]:
+    """Generate all possible slots for a service duration within operating hours."""
     slots = []
-    current = datetime.combine(date.today(), OPERATING_START)
-    end_limit = datetime.combine(date.today(), OPERATING_END)
+    current = datetime.combine(date.today(), operating_start)
+    end_limit = datetime.combine(date.today(), operating_end)
 
     while current + timedelta(minutes=service_duration) <= end_limit:
         slot_end = current + timedelta(minutes=service_duration)
@@ -45,16 +47,25 @@ async def get_available_slots(
     if not service:
         raise HTTPException(status_code=404, detail="Service not found")
 
-    # Get caregiver's bookings for this date
+    # Get caregiver availability window
+    caregiver = await db.get(Caregiver, caregiver_id)
+    if not caregiver:
+        raise HTTPException(status_code=404, detail="Caregiver not found")
+
+    operating_start = caregiver.available_from or time(8, 0)
+    operating_end = caregiver.available_until or time(20, 0)
+
+    # Get caregiver's confirmed bookings for this date
     result = await db.execute(
         select(Booking)
         .where(Booking.caregiver_id == caregiver_id)
         .where(Booking.date == date_param)
+        .where(Booking.status == BookingStatus.CONFIRMED)
     )
     bookings = result.scalars().all()
 
     # Generate all possible slots and filter out conflicts
-    all_slots = generate_all_slots(service.duration_minutes)
+    all_slots = generate_all_slots(service.duration_minutes, operating_start, operating_end)
     available = []
 
     for slot_start, slot_end in all_slots:

@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, date, time
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models import Service, Booking
+from models import Service, Booking, BookingStatus, Caregiver
 from schemas import CartItem, FailedItem
 
 
@@ -28,6 +28,10 @@ def times_overlap(start1: time, end1: time, start2: time, end2: time) -> bool:
     return start1 < end2 and end1 > start2
 
 
+# Store pending notifications to send after commit
+_pending_notifications: list[tuple[int, date, str, str]] = []
+
+
 async def atomic_checkout(
     db: AsyncSession,
     patient_id: int,
@@ -39,7 +43,9 @@ async def atomic_checkout(
     Returns list of booking IDs on success.
     Raises ConflictError on first conflict.
     """
+    global _pending_notifications
     booking_ids = []
+    _pending_notifications = []
 
     for item in items:
         service = await db.get(Service, item.service_id)
@@ -54,16 +60,47 @@ async def atomic_checkout(
                 f"Service {item.service_id} not found",
             )
 
+        # Lock the caregiver row to prevent concurrent bookings
+        # This is crucial: SELECT FOR UPDATE on bookings doesn't work when no bookings exist yet
+        caregiver_result = await db.execute(
+            select(Caregiver).where(Caregiver.id == item.caregiver_id).with_for_update()
+        )
+        caregiver = caregiver_result.scalar_one_or_none()
+        if not caregiver:
+            raise ConflictError(
+                FailedItem(
+                    service_id=item.service_id,
+                    caregiver_id=item.caregiver_id,
+                    date=item.date,
+                    start_time=item.start_time,
+                ),
+                f"Caregiver {item.caregiver_id} not found",
+            )
+
         new_start = item.start_time
         new_end = datetime_to_time(
             time_to_datetime(item.start_time) + timedelta(minutes=service.duration_minutes)
         )
 
-        # Lock and check caregiver conflicts
+        # Check caregiver availability window
+        if caregiver.available_from and caregiver.available_until:
+            if new_start < caregiver.available_from or new_end > caregiver.available_until:
+                raise ConflictError(
+                    FailedItem(
+                        service_id=item.service_id,
+                        caregiver_id=item.caregiver_id,
+                        date=item.date,
+                        start_time=item.start_time,
+                    ),
+                    f"Caregiver is only available {caregiver.available_from.strftime('%H:%M')}-{caregiver.available_until.strftime('%H:%M')}",
+                )
+
+        # Lock and check caregiver conflicts (only confirmed bookings)
         caregiver_bookings = await db.execute(
             select(Booking)
             .where(Booking.caregiver_id == item.caregiver_id)
             .where(Booking.date == item.date)
+            .where(Booking.status == BookingStatus.CONFIRMED)
             .with_for_update()
         )
 
@@ -84,6 +121,7 @@ async def atomic_checkout(
             select(Booking)
             .where(Booking.patient_id == patient_id)
             .where(Booking.date == item.date)
+            .where(Booking.status == BookingStatus.CONFIRMED)
         )
 
         for booking in patient_bookings.scalars():
@@ -106,9 +144,31 @@ async def atomic_checkout(
             date=item.date,
             start_time=new_start,
             end_time=new_end,
+            status=BookingStatus.CONFIRMED,
         )
         db.add(booking)
         await db.flush()
         booking_ids.append(booking.id)
 
+        # Queue WebSocket notification
+        _pending_notifications.append((
+            item.caregiver_id,
+            item.date,
+            str(new_start),
+            str(new_end),
+        ))
+
     return booking_ids
+
+
+async def send_booking_notifications():
+    """Send WebSocket notifications for booked slots. Call after commit."""
+    global _pending_notifications
+    try:
+        from routers.websocket import notify_slot_booked
+        for caregiver_id, booking_date, start_time, end_time in _pending_notifications:
+            await notify_slot_booked(caregiver_id, booking_date, start_time, end_time)
+    except ImportError:
+        pass  # WebSocket not available
+    finally:
+        _pending_notifications = []

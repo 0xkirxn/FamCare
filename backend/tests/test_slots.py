@@ -16,10 +16,9 @@ async def test_get_available_slots_all_free(client: AsyncClient, seeded_db):
     data = response.json()
     assert data["service_id"] == 1
     assert data["caregiver_id"] == 1
-    # 08:00-20:00 = 12 hours = 48 fifteen-minute slots
-    # But 60-min service needs to end by 20:00, so last start is 19:00
-    # That's 08:00 to 19:00 = 11 hours = 44 slots
-    assert len(data["slots"]) == 44
+    # 60-min service: last start is 19:00 (ends 20:00)
+    # From 08:00 to 19:00 in 15-min increments = 45 slots
+    assert len(data["slots"]) == 45
 
 
 @pytest.mark.asyncio
@@ -66,6 +65,6 @@ async def test_slots_uses_service_duration(client: AsyncClient, seeded_db):
     })
 
     data = response.json()
-    # 15-min service can start at 19:45 (ends 20:00)
-    # 08:00 to 19:45 = 47 slots
-    assert len(data["slots"]) == 47
+    # 15-min service: last start is 19:45 (ends 20:00)
+    # From 08:00 to 19:45 in 15-min increments = 48 slots
+    assert len(data["slots"]) == 48
