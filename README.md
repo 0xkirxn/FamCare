@@ -204,26 +204,3 @@ Cancelled bookings are excluded from conflict checks.
 
 State managed with Riverpod. Auth tokens stored in memory. Cart is in-memory.
 
-## Tradeoffs & What Breaks Under Load
-
-**What works well:**
-- Atomic checkout is provably correct — single DB transaction
-- Caregiver row locking prevents race conditions even for first booking
-- Idempotency keys eliminate double-booking on retries
-- Cancellations immediately free slots
-
-**What breaks first:**
-- Locking caregiver row serializes ALL bookings for that caregiver
-- In-memory rate limiting doesn't scale horizontally
-
-**At scale I would:**
-- Shard rate limiting with Redis
-- Add caregiver-level partitioning for high-volume caregivers
-- Implement reservation queue with TTL hold instead of immediate booking
-- Add idempotency key expiration (cleanup old keys)
-
-## One Thing I'd Do Differently
-
-**Add optimistic UI with conflict recovery.** Currently, the checkout is synchronous — user waits for DB commit. With WebSocket already in place, I'd show immediate success in the UI while the transaction commits in background. If conflict detected, push recovery options to the client instantly: "This slot was just booked — here are 3 similar slots available."
-
-This eliminates perceived latency while keeping correctness guarantees.
