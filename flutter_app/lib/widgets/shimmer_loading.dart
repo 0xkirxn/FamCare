@@ -10,6 +10,8 @@ class ShimmerLoading extends StatelessWidget {
       baseColor: Colors.grey[300]!,
       highlightColor: Colors.grey[100]!,
       child: ListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
         itemCount: 5,
         padding: const EdgeInsets.all(16),
         itemBuilder: (context, index) {

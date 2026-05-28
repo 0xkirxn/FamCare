@@ -116,3 +116,36 @@ class RateLimitResponse(BaseModel):
     error: str = "rate_limit_exceeded"
     retry_after_seconds: int
     message: str
+
+
+# Wallet schemas
+class WalletTransactionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
+    id: int
+    amount: Decimal
+    transaction_type: str
+    description: str | None
+    reference_id: int | None
+    created_at: datetime
+
+
+class WalletBalanceResponse(BaseModel):
+    patient_id: int
+    balance: Decimal
+    recent_transactions: list[WalletTransactionResponse]
+
+
+class AddFundsRequest(BaseModel):
+    amount: Decimal
+
+
+class WithdrawRequest(BaseModel):
+    amount: Decimal
+
+
+class WalletSuccessResponse(BaseModel):
+    status: str = "success"
+    message: str
+    new_balance: Decimal
+

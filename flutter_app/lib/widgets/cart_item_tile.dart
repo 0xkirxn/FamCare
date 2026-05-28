@@ -100,12 +100,24 @@ class CartItemTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Text(
-                '₹${item.service.price.toStringAsFixed(0)}',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.bold,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+                    onPressed: onRemove,
+                    constraints: const BoxConstraints(),
+                    padding: EdgeInsets.zero,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '₹${item.service.price.toStringAsFixed(0)}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

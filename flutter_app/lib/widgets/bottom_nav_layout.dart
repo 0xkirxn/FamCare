@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../screens/home_screen.dart';
 import '../screens/cart_screen.dart';
+import '../screens/bookings_screen.dart';
+import '../screens/wallet_screen.dart';
+import '../screens/profile_screen.dart';
+import '../screens/login_screen.dart';
 import '../providers/cart_provider.dart';
+import '../services/auth_service.dart';
 
 class BottomNavLayout extends ConsumerStatefulWidget {
   const BottomNavLayout({super.key});
@@ -16,8 +21,9 @@ class _BottomNavLayoutState extends ConsumerState<BottomNavLayout> {
 
   final List<Widget> _screens = [
     const HomeScreen(),
-    const Center(child: Text('My Bookings - Coming Soon')),
-    const Center(child: Text('Profile - Coming Soon')),
+    const BookingsScreen(),
+    const WalletScreen(),
+    const ProfileScreen(),
   ];
 
   @override
@@ -32,6 +38,13 @@ class _BottomNavLayoutState extends ConsumerState<BottomNavLayout> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (index) {
+          if (index > 0 && !AuthService.isAuthenticated) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const LoginScreen()),
+            );
+            return;
+          }
           setState(() {
             _currentIndex = index;
           });
@@ -46,6 +59,11 @@ class _BottomNavLayoutState extends ConsumerState<BottomNavLayout> {
             icon: Icon(Icons.calendar_month_outlined),
             selectedIcon: Icon(Icons.calendar_month),
             label: 'Bookings',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.account_balance_wallet_outlined),
+            selectedIcon: Icon(Icons.account_balance_wallet),
+            label: 'Wallet',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),

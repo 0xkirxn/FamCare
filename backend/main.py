@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from routers import services, caregivers, slots, checkout, bookings, websocket, auth
+from routers import services, caregivers, slots, checkout, bookings, websocket, auth, wallet
 from middleware.rate_limit import RateLimitMiddleware
 
 app = FastAPI(
@@ -29,6 +29,7 @@ app.include_router(caregivers.router)
 app.include_router(slots.router)
 app.include_router(checkout.router)
 app.include_router(bookings.router)
+app.include_router(wallet.router)
 
 # WebSocket router
 app.include_router(websocket.router)

@@ -2,7 +2,8 @@ from datetime import datetime, timedelta, date, time
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models import Service, Booking, BookingStatus, Caregiver
+from fastapi import HTTPException
+from models import Service, Booking, BookingStatus, Caregiver, Patient, WalletTransaction
 from schemas import CartItem, FailedItem
 
 
@@ -46,7 +47,9 @@ async def atomic_checkout(
     global _pending_notifications
     booking_ids = []
     _pending_notifications = []
-
+    
+    total_price = 0
+    # First pass: validate services and calculate total
     for item in items:
         service = await db.get(Service, item.service_id)
         if not service:
@@ -59,6 +62,24 @@ async def atomic_checkout(
                 ),
                 f"Service {item.service_id} not found",
             )
+        total_price += service.price
+
+    # Get patient (lock for wallet update)
+    patient_result = await db.execute(
+        select(Patient).where(Patient.id == patient_id).with_for_update()
+    )
+    patient = patient_result.scalar_one_or_none()
+
+    if not patient:
+        raise HTTPException(status_code=404, detail="Patient not found")
+
+    # Wallet payment is optional - if balance available, use it
+    use_wallet = patient.wallet_balance >= total_price
+
+    for item in items:
+        service = await db.get(Service, item.service_id)
+
+
 
         # Lock the caregiver row to prevent concurrent bookings
         # This is crucial: SELECT FOR UPDATE on bookings doesn't work when no bookings exist yet
@@ -157,6 +178,23 @@ async def atomic_checkout(
             str(new_start),
             str(new_end),
         ))
+
+    # Deduct from wallet if they have sufficient balance
+    if use_wallet and total_price > 0:
+        patient.wallet_balance -= total_price
+        # Build description with service names
+        service_names = []
+        for item in items:
+            service = await db.get(Service, item.service_id)
+            service_names.append(f"{service.name} ({item.date.strftime('%b %d')})")
+        description = f"Booking: {', '.join(service_names)}"
+        db.add(WalletTransaction(
+            patient_id=patient.id,
+            amount=total_price,
+            transaction_type="debit",
+            description=description,
+        ))
+        await db.flush()
 
     return booking_ids
 

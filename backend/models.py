@@ -51,6 +51,7 @@ class Patient(Base):
     phone: Mapped[str | None] = mapped_column(String(20), nullable=True, unique=True)
     email: Mapped[str | None] = mapped_column(String(100), nullable=True)
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    wallet_balance: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0.00)
 
     bookings: Mapped[list["Booking"]] = relationship(back_populates="patient")
 
@@ -101,6 +102,24 @@ class IdempotencyKey(Base):
 
     __table_args__ = (
         Index("idx_idempotency_created", "created_at"),
+    )
+
+
+class WalletTransaction(Base):
+    """Tracks wallet credits and debits."""
+    __tablename__ = "wallet_transactions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    transaction_type: Mapped[str] = mapped_column(String(20))  # 'credit' or 'debit'
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reference_id: Mapped[int | None] = mapped_column(Integer, nullable=True) # E.g., booking_id
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        Index("idx_wallet_transactions_patient", "patient_id"),
+        Index("idx_wallet_transactions_created", "created_at"),
     )
 
 

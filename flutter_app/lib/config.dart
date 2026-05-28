@@ -1,3 +1,3 @@
 class Config {
-  static const String apiBaseUrl = 'http://localhost:8001';
+  static const String apiBaseUrl = 'http://localhost:8000';
 }

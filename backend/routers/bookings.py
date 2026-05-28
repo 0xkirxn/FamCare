@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from database import get_db
-from models import Booking, BookingStatus, AuditLog, Service
+from models import Booking, BookingStatus, AuditLog, Service, Patient, WalletTransaction
 from schemas import (
     BookingResponse,
     BookingHistoryResponse,
@@ -155,6 +155,22 @@ async def cancel_booking(
     booking.status = BookingStatus.CANCELLED
     booking.cancelled_at = datetime.utcnow()
     booking.cancellation_reason = body.reason if body else None
+
+    # Refund to wallet
+    if refund_amount:
+        patient_result = await db.execute(
+            select(Patient).where(Patient.id == booking.patient_id).with_for_update()
+        )
+        patient = patient_result.scalar_one()
+        patient.wallet_balance += refund_amount
+        
+        db.add(WalletTransaction(
+            patient_id=patient.id,
+            amount=refund_amount,
+            transaction_type="credit",
+            description=f"Refund: {booking.service.name} on {booking.date.strftime('%b %d')} at {booking.start_time.strftime('%I:%M %p')}",
+            reference_id=booking.id,
+        ))
 
     # Audit log
     client_ip = request.client.host if request.client else None

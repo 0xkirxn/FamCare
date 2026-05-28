@@ -71,11 +71,11 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
 def decode_token(token: str) -> TokenData | None:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        patient_id: int = payload.get("sub")
-        if patient_id is None:
+        sub: str = payload.get("sub")
+        if sub is None:
             return None
-        return TokenData(patient_id=patient_id)
-    except JWTError:
+        return TokenData(patient_id=int(sub))
+    except (JWTError, ValueError):
         return None
 
 

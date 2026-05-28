@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS caregivers (
 CREATE TABLE IF NOT EXISTS patients (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
-    phone VARCHAR(20)
+    phone VARCHAR(20),
+    wallet_balance NUMERIC(10,2) DEFAULT 0.00
 );
 
 CREATE TABLE IF NOT EXISTS caregiver_services (
@@ -38,3 +39,16 @@ CREATE TABLE IF NOT EXISTS bookings (
 
 CREATE INDEX IF NOT EXISTS idx_bookings_caregiver_date ON bookings(caregiver_id, date);
 CREATE INDEX IF NOT EXISTS idx_bookings_patient_date ON bookings(patient_id, date);
+
+CREATE TABLE IF NOT EXISTS wallet_transactions (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER NOT NULL REFERENCES patients(id),
+    amount NUMERIC(10,2) NOT NULL,
+    transaction_type VARCHAR(20) NOT NULL,
+    description TEXT,
+    reference_id INTEGER,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_wallet_transactions_patient ON wallet_transactions(patient_id);
+CREATE INDEX IF NOT EXISTS idx_wallet_transactions_created ON wallet_transactions(created_at);

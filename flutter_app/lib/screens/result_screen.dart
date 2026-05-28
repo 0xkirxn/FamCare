@@ -5,7 +5,7 @@ import '../models/checkout_result.dart';
 import '../providers/services_provider.dart';
 import '../providers/cart_provider.dart';
 import '../services/auth_service.dart';
-import 'home_screen.dart';
+import '../widgets/bottom_nav_layout.dart';
 import 'cart_screen.dart';
 
 final checkoutResultProvider = FutureProvider<CheckoutResult>((ref) async {
@@ -125,7 +125,7 @@ class ResultScreen extends ConsumerWidget {
                   ref.read(cartProvider.notifier).clear();
                   Navigator.pushAndRemoveUntil(
                     context,
-                    MaterialPageRoute(builder: (_) => const HomeScreen()),
+                    MaterialPageRoute(builder: (_) => const BottomNavLayout()),
                     (route) => false,
                   );
                 },
@@ -224,31 +224,55 @@ class ResultScreen extends ConsumerWidget {
   }
 
   Widget _buildError(BuildContext context, WidgetRef ref, String error, ThemeData theme) {
+    final isInsufficientFunds = error.contains('Insufficient wallet balance');
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.warning, color: Colors.orange, size: 80),
+            Icon(isInsufficientFunds ? Icons.account_balance_wallet : Icons.warning, color: Colors.orange, size: 80),
             const SizedBox(height: 24),
             Text(
-              'Something went wrong',
+              isInsufficientFunds ? 'Insufficient Funds' : 'Something went wrong',
               style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
-            Text(error, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 32),
-            OutlinedButton(
-              onPressed: () {
-                ref.invalidate(checkoutResultProvider);
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const CartScreen()),
-                );
-              },
-              child: const Text('Go Back'),
+            Text(
+              isInsufficientFunds 
+                  ? 'Your wallet balance is too low to complete this booking. Please add funds to your wallet and try again.' 
+                  : error, 
+              textAlign: TextAlign.center, 
+              style: theme.textTheme.bodyMedium
             ),
+            const SizedBox(height: 32),
+            if (isInsufficientFunds)
+              ElevatedButton.icon(
+                onPressed: () {
+                  ref.invalidate(checkoutResultProvider);
+                  Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(builder: (_) => const BottomNavLayout()),
+                    (route) => false,
+                  );
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('Add Funds to Wallet'),
+                style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+              )
+            else
+              OutlinedButton(
+                onPressed: () {
+                  ref.invalidate(checkoutResultProvider);
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CartScreen()),
+                  );
+                },
+                child: const Text('Go Back'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+              ),
           ],
         ),
       ),

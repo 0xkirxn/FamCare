@@ -4,9 +4,11 @@ import '../config.dart';
 import '../models/service.dart';
 import '../models/caregiver.dart';
 import '../models/slot.dart';
+import '../models/wallet_transaction.dart';
 import '../models/cart_item.dart';
 import '../models/checkout_result.dart';
 import 'auth_service.dart';
+import 'package:uuid/uuid.dart';
 
 class ApiService {
   final String baseUrl = Config.apiBaseUrl;
@@ -74,9 +76,13 @@ class ApiService {
       throw Exception('Patient ID required for checkout');
     }
 
+    final idempotencyKey = const Uuid().v4();
+    final headers = Map<String, String>.from(_headers)
+      ..['X-Idempotency-Key'] = idempotencyKey;
+
     final response = await http.post(
       Uri.parse('$baseUrl/cart/checkout'),
-      headers: _headers,
+      headers: headers,
       body: json.encode({
         'patient_id': effectivePatientId,
         'items': items.map((item) => item.toJson()).toList(),
@@ -108,15 +114,61 @@ class ApiService {
     throw Exception('Failed to load booking history');
   }
 
-  Future<void> cancelBooking(int bookingId, {String? reason}) async {
+  Future<String> cancelBooking(int bookingId, {String? reason}) async {
     final response = await http.delete(
       Uri.parse('$baseUrl/bookings/$bookingId'),
       headers: _headers,
       body: reason != null ? json.encode({'reason': reason}) : null,
     );
 
+    if (response.statusCode == 200) {
+      final data = json.decode(response.body);
+      return data['message'] ?? 'Booking cancelled successfully';
+    } else {
+      final data = json.decode(response.body);
+      throw Exception(data['detail'] ?? 'Failed to cancel booking');
+    }
+  }
+
+  Future<WalletBalance> getWalletBalance() async {
+    if (!AuthService.isAuthenticated) {
+      throw Exception('Authentication required');
+    }
+    
+    final response = await http.get(
+      Uri.parse('$baseUrl/wallet/'),
+      headers: _headers,
+    );
+    
+    if (response.statusCode == 200) {
+      return WalletBalance.fromJson(json.decode(response.body));
+    }
+    throw Exception('Failed to load wallet balance: ${response.statusCode} - ${response.body}');
+  }
+
+  Future<void> addFunds(double amount) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/wallet/add-funds'),
+      headers: _headers,
+      body: json.encode({'amount': amount}),
+    );
+    
     if (response.statusCode != 200) {
-      throw Exception('Failed to cancel booking');
+      final data = json.decode(response.body);
+      throw Exception(data['detail'] ?? 'Failed to add funds');
+    }
+  }
+
+  Future<void> withdrawFunds(double amount) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/wallet/withdraw'),
+      headers: _headers,
+      body: json.encode({'amount': amount}),
+    );
+    
+    if (response.statusCode != 200) {
+      final data = json.decode(response.body);
+      throw Exception(data['detail'] ?? 'Failed to withdraw funds');
     }
   }
 }

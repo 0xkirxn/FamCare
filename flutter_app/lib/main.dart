@@ -3,7 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'theme/app_theme.dart';
 import 'screens/login_screen.dart';
 
-void main() {
+import 'services/auth_service.dart';
+import 'widgets/bottom_nav_layout.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AuthService.init();
   runApp(const ProviderScope(child: FamCareApp()));
 }
 
@@ -17,7 +22,7 @@ class FamCareApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
-      home: const LoginScreen(),
+      home: AuthService.isAuthenticated ? const BottomNavLayout() : const LoginScreen(),
       debugShowCheckedModeBanner: false,
     );
   }

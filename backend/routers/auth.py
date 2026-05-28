@@ -48,7 +48,7 @@ async def register(
 
     # Generate token
     access_token = create_access_token(
-        data={"sub": patient.id},
+        data={"sub": str(patient.id)},
         expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
     )
 
@@ -85,7 +85,7 @@ async def login(
 
     # Generate token
     access_token = create_access_token(
-        data={"sub": patient.id},
+        data={"sub": str(patient.id)},
         expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
     )
 
